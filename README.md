@@ -18,7 +18,6 @@
 | [ai-probe-java-agent](https://github.com/JoshRong/ai-probe-java-agent) | 在业务 JVM 中安装测点，将采集结果以 `probe.snapshot` 日志附加到当前 Span | Java 17、SkyWalking Java Agent 插件、JVM Instrumentation |
 | [ai-probe-engine-gui](https://github.com/JoshRong/ai-probe-engine-gui) | 查询探针状态，将本地源码目录与探针实例绑定，通过对话提出测点并在用户确认后发布。提供桌面和终端两种入口 | TypeScript、Pi Coding Agent SDK、Electron、Vue |
 
-客户端通过 HTTP 查询引擎状态，通过 MCP 发布测点。引擎通过 gRPC 向 Agent 推送规则，并接收 Agent 上报的链路和快照。使用浏览器查看链路时，只需启动引擎并接入 Agent。
 
 ## 快速开始
 
@@ -37,26 +36,24 @@ $env:PROBE_MCP_TOKEN = 'replace-with-your-token'
 
 ### 2. 安装 Java 探针并启动业务应用
 
-在 `ai-probe-java-agent` 中构建插件。以下以 `C:/skywalking-agent` 为安装目录，请按实际路径修改。
+在 `ai-probe-java-agent` 仓库根目录执行以下命令。构建前请确认 `pom.xml` 中的 `skywalking.agent.jar` 指向本机的 SkyWalking Agent JAR，默认路径为 `I:/skywalking-agent/skywalking-agent.jar`。
 
 ```powershell
-mvn -f agent-observation-plugin/pom.xml '-Dskywalking.agent.jar=C:/skywalking-agent/skywalking-agent.jar' clean package
-Copy-Item agent-observation-plugin/target/ai-probe-agent-observation-0.0.1.jar C:/skywalking-agent/plugins/
+cd agent-observation-plugin
+mvn package
 ```
+
+打包完成后，将 `target/ai-probe-agent-observation-0.0.1.jar` 复制到 `skywalking-agent.jar` 所在目录下的 `plugins/` 即可。
 
 在业务应用目录运行以下命令，将 `demo-app.jar` 替换为实际应用 JAR。此示例将业务应用端口设为 `8081`，供支持 `--server.port` 的 Spring Boot 应用使用。
 
 ```powershell
-java "-javaagent:C:/skywalking-agent/plugins/ai-probe-agent-observation-0.0.1.jar" `
-  "-javaagent:C:/skywalking-agent/skywalking-agent.jar" `
+java "-javaagent:<skywalking-agent 所在目录>/plugins/ai-probe-agent-observation-0.0.1.jar" `
+  "-javaagent:<skywalking-agent 所在目录>/skywalking-agent.jar" `
   "-Dskywalking.agent.service_name=demo-app" `
   "-Dskywalking.collector.backend_service=127.0.0.1:11800" `
   -jar demo-app.jar --server.port=8081
 ```
-
-第一条 `-javaagent` 参数启用插件的运行时重转换，用于在线新增、修改或关闭测点。普通启动模式可在线切换已安装的候选点，新增或修改候选点需重启业务 JVM。行间局部变量采集要求目标类保留行号与局部变量表，例如用 `javac -g` 构建业务类。
-
-访问一个受 SkyWalking 插件支持的业务接口，然后刷新引擎首页。选择一条 Trace，即可查看调用树、Span 时间轴及 Agent 已上报的标签和日志。
 
 ### 3. 启动桌面客户端
 
@@ -75,13 +72,7 @@ npm run desktop
 
 桌面客户端按项目保存绑定和会话。终端入口可通过 `npm start` 启动。
 
-## 测点与数据保留
 
-- **行间测点**通过类、方法、源码行号和变量名定位，支持读取 `task.id` 这类字段路径。
-- **方法入口测点**通过从 0 开始的参数索引定位，可读取整个入参或通过 `field` 指定字段。
-- **规则与实例**按服务名分发，同名服务的实例共享规则。规则保存在引擎的 `config/<服务名>.json` 中。在同一请求链路中，每个候选点最多记录一次快照。
-- **数据保留**使用引擎内存，默认最多保存 1,000 个 Trace Segment，重启后清空。探针超过 180 秒未上报时默认显示为离线。
-- **源码与密钥**客户端生成测点时会把相关源码片段发送给所配置的模型。请使用适合该源码的模型服务，并将实际 API 密钥和 MCP 令牌保留在本地配置中。
 
 ## 许可证
 
